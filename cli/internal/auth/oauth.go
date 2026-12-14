@@ -116,9 +116,11 @@ func (m *Manager) Login(ctx context.Context, out io.Writer) error {
 	go func() { _ = server.Serve(listener) }()
 	defer server.Shutdown(context.Background())
 
+	fmt.Fprintln(out, "Open this URL in your browser if needed:")
+	fmt.Fprintln(out, authURL)
 	fmt.Fprintln(out, "Opening your browser to sign in to Funnel...")
 	if err := openBrowser(authURL); err != nil {
-		fmt.Fprintf(out, "Open this URL in your browser:\n%s\n", authURL)
+		fmt.Fprintf(out, "Could not open a browser automatically: %v\n", err)
 	}
 
 	callbackCtx, cancel := context.WithTimeout(ctx, callbackTimeout)
