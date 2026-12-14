@@ -250,3 +250,18 @@ funnel actions create --trigger-id 7 --type send_mail_to_user --subject "よう�
 
 `funnels` / `pages` / `triggers` / `actions` の各コマンドは REST API (`/funnels`、`/funnel_steps`、
 `/funnel_steps/{id}/triggers`、`/funnel_step_triggers/{id}/actions`) を OAuth アクセストークンで呼び出します。仕様は `/api-docs` を参照してください。
+
+## ニュースレターの作成
+
+ニュースレターは下書きとして作成できます。本文は Markdown で指定し、ファイルから読み込むこともできます。
+
+```bash
+funnel broadcast-mails create \
+  --subject "今週のお知らせ" \
+  --content-file newsletter.md \
+  --from-email-id 1 \
+  --tag-id 3 \
+  --scheduled-at "2026-12-20T10:00:00+09:00"
+```
+
+`--tag-id` は複数回指定できます。`newsletter create` と `newsletters create` も同じコマンドの別名です。
