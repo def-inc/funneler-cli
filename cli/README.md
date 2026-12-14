@@ -1,0 +1,252 @@
+# Funnel CLI
+
+Funnel CLI は、Go で作られた単一バイナリのクライアントです。現在は、今後の
+CLI コマンドとローカル MCP サーバーで利用する OAuth ログイン基盤を提供しています。
+
+## 開発
+
+```bash
+cd cli
+go run ./cmd/funnel auth login
+go run ./cmd/funnel auth status
+go run ./cmd/funnel auth logout
+go run ./cmd/funnel version
+```
+
+リリース版ではビルド時にバージョンが埋め込まれます。バージョンはリポジトリの
+`cli/VERSION` で管理し、`main` に変更が入るとGitHub Actionsがリリースを自動作成します。
+CLIをリリースするときは、CLIの変更と一緒に `cli/VERSION` を更新してください。
+現在の CLI のバージョンは `funnel version` で確認できます。TTY で実行した場合、24時間に1回だけ GitHub
+Releases を確認し、新しい版があれば標準エラーで通知します。確認結果は
+`~/.cache/funnel/update-check.json` に保存されます。確認を無効にするには、
+`FUNNEL_NO_UPDATE_CHECK=1` または `--no-update-check` を使用してください。
+
+リリースアセットとCLIソースの公開先は、publicな
+[`def-inc/funneler-cli`](https://github.com/def-inc/funneler-cli) リポジトリです。
+
+AI やスクリプトから利用する場合は `--json` を指定してください。現在のバージョン、
+最新版、更新の要否を機械可読な形式で取得できます。ネットワークエラーは
+`update_check_error` フィールドで返されます。
+
+```bash
+funnel version --json
+funnel upgrade --json
+```
+
+最新版への更新は、現在の OS・CPU 向けバイナリをダウンロードし、
+`checksums.txt` の SHA-256 と照合してから実行ファイルを置き換えます。
+
+```bash
+funnel upgrade
+```
+
+ローカルの Funnel インスタンスを使用する場合は、`FUNNEL_BASE_URL` または
+`--base-url` を指定します。
+
+```bash
+FUNNEL_BASE_URL=http://lvh.me:3002 go run ./cmd/funnel auth login
+```
+
+ローカル環境と本番環境を切り替える場合は、プロファイルを使用します。
+
+```bash
+FUNNEL_BASE_URL=http://lvh.me:3002 go run ./cmd/funnel --profile local auth login
+FUNNEL_BASE_URL=http://lvh.me:3002 go run ./cmd/funnel --profile local auth status
+
+FUNNEL_BASE_URL=https://funnelerapp.com go run ./cmd/funnel --profile production auth login
+FUNNEL_BASE_URL=https://funnelerapp.com go run ./cmd/funnel --profile production auth status
+```
+
+フラグを渡さずにプロファイルを選択するには、`FUNNEL_PROFILE` を設定します。
+
+```bash
+export FUNNEL_PROFILE=local
+export FUNNEL_BASE_URL=http://lvh.me:3002
+funnel auth status
+```
+
+認証情報はプロファイルごとに個別に保存されます。プロファイルを指定しない場合は、
+`default` プロファイルが使用されます。
+
+## ローカルへのインストールと更新
+
+現在のチェックアウトから CLI を Go の bin ディレクトリにインストールします。
+
+```bash
+cd cli
+go install ./cmd/funnel
+export PATH="$(go env GOPATH)/bin:$PATH"
+funnel auth status
+```
+
+ローカルにインストールした開発版を更新するには、最新のソースを取得して、同じ
+インストールコマンドをもう一度実行します。
+
+```bash
+git pull --ff-only
+cd cli
+go install ./cmd/funnel
+```
+
+または、`~/.local/bin` に明示的にインストールすることもできます。
+
+```bash
+mkdir -p ~/.local/bin
+go build -o ~/.local/bin/funnel ./cmd/funnel
+```
+
+`go build` コマンドをもう一度実行すると、ローカルのバイナリが更新されます。
+
+CI では `FUNNEL_ACCESS_TOKEN` を設定してください。ローカルでのログインよりも
+こちらが優先されます。
+
+CLI は利用可能な場合、認証情報を OS のキーチェーンに保存します。キーチェーンを
+使用できない場合は、0600 の権限を設定した `~/.config/funnel/credentials.json` に
+フォールバックします。
+
+Linux または macOS に最新リリースをインストールします。スクリプトは GitHub Releases
+からバイナリと checksums.txt を取得し、SHA-256 を検証してから配置します。
+
+```bash
+curl -fsSL https://funnelerapp.com/install-cli | bash
+```
+
+特定のリリースをインストールするには `FUNNEL_VERSION=funnel-cli-v0.1.0` を設定します。
+インストール先を変更するには `FUNNEL_INSTALL_DIR` を設定します。
+
+対象プラットフォームごとに単一バイナリをビルドします。
+
+```bash
+GOOS=linux GOARCH=amd64 go build -o dist/funnel-linux-amd64 ./cmd/funnel
+GOOS=darwin GOARCH=arm64 go build -o dist/funnel-darwin-arm64 ./cmd/funnel
+GOOS=windows GOARCH=amd64 go build -o dist/funnel-windows-amd64.exe ./cmd/funnel
+```
+
+## ファネルの作成
+
+## サイト設定
+
+法務ページ、ドメイン、リダイレクト、お問い合わせを REST API 経由で操作できます。
+機械可読な出力が必要な場合は `--json` を指定してください。
+
+```bash
+funnel site privacy-policy get --json
+funnel site privacy-policy update --content '<h1>プライバシーポリシー</h1>'
+funnel site terms-of-service get
+funnel site specified-commercial-transaction get --json
+funnel site domains list --json
+funnel site redirects list --json
+funnel site inquiries list --json
+funnel tags list --json
+funnel tags create --payload '{"name":"見込み客"}'
+funnel tags update --id 3 --payload '{"name":"既存顧客"}'
+funnel tags delete --id 3
+funnel pricing-pages list --json
+funnel corporate-mission update --content '<p>ミッション</p>'
+funnel tenant update --payload '{"service_name":"新サービス"}'
+```
+
+ファネルステップ種別カテゴリの ID を指定して、空のファネルを作成します。
+
+```bash
+funnel funnels create --name "リード獲得ファネル" --category-id 1
+funnel funnels create --name "リード獲得ファネル" --category-id 1 --json
+```
+
+作成結果には、後続の `pages create --funnel-id <ID>` で使えるファネル ID が含まれます。
+
+## ページの作成
+
+```bash
+funnel auth login
+funnel pages create --funnel-id 123 --name "登録ページ" --step-type optin_page --components page.json --json
+```
+
+ページは下書きとして作成されます。`--components` を省略すると空のページを作成し、
+`--components -` で標準入力から読み取ります。`--step-type` の既定値は `sales_page` です。
+出力の `id` がページの ID です。
+
+## ページの更新
+
+```bash
+funnel pages update --page-id 22 --components page.json --json
+```
+
+`--page-id` には `pages create` の出力の `id` を指定します。
+下書きのコンポーネントを `--components` の内容で丸ごと置き換えます。残したいコンポーネントは
+同じ `id` のままファイルに含めてください。`--components -` で標準入力から読み取ります。
+公開済みのページでも変わるのは下書きだけで、公開中の内容はそのままです。
+
+`ai_html` コンポーネントには Tailwind CSS v4 のクラスで装飾した HTML を書けます。登録フォームも
+`<form>` として書けますが、送信先は指定できず (サーバーが付けます)、入力欄の `name` は
+`user[email]` (必須) / `user[name]` / `user[first_name]` / `user[last_name]` / `user[tel]` に限られます。
+
+`page.json` の例
+
+```json
+[
+  {
+    "id": "7eb96da1-d549-4d38-9c4e-d5daeaf88afb",
+    "type": "heading",
+    "version": 1,
+    "config": { "text": "メールで最新情報を受け取る" }
+  },
+  {
+    "id": "dedd8503-2eb7-48d1-b973-bf099d94e5fd",
+    "type": "form",
+    "version": 1,
+    "config": { "label": "登録する" }
+  }
+]
+```
+
+## トリガーの追加
+
+```bash
+funnel triggers create --page-id 22 --json
+funnel triggers create --page-id 22 --type form_submit --component-id 7eb96da1-d549-4d38-9c4e-d5daeaf88afb
+funnel triggers create --page-id 22 --type purchase
+funnel triggers create --page-id 22 --type event_booking_completed
+```
+
+`--page-id` には `pages create` の出力の `id` を指定します。`--type` の既定値は
+`form_submit` です。
+
+- `form_submit`: `--component-id` にフォーム (form コンポーネント、または `<form>` を含む ai_html) の
+  `id` を指定します。省略するとページ内のすべてのフォームが対象になります。
+- `purchase`: ページに商品と checkout コンポーネントが必要です。`--component-id` を省略すると
+  ページの checkout コンポーネントを使います。
+- `event_booking_completed`: ページで予約を受け付けるイベントが対象になります。
+
+同じページに同じ種類・対象のトリガーは1つしか作れません。`--name` を省略すると種類に応じた名前が付きます。
+出力の `id` がトリガーの ID です。
+
+## アクションの追加
+
+トリガーの Automation の末尾にアクションを1つ追加します。繰り返し実行すると、追加した順に連なります。
+
+```bash
+funnel actions create --trigger-id 7 --type add_tag --resource-id 3 --json
+funnel actions create --trigger-id 7 --type register_step_mail --resource-id 12
+funnel actions create --trigger-id 7 --type send_mail_to_user --subject "ようこそ" --from-email-id 1 --body "登録ありがとうございます"
+```
+
+`--trigger-id` には `triggers create` の出力の `id` を指定します。`--type` と `--resource-id` の対応は次のとおりです。
+
+| `--type` | `--resource-id` |
+| --- | --- |
+| `register_step_mail` / `unregister_step_mail` | ステップメール (sequence) の ID |
+| `add_tag` / `remove_tag` | タグの ID |
+| `register_product` / `unregister_product` | 商品の ID |
+| `register_course` / `unregister_course` | コースの ID |
+| `start_campaign` | キャンペーンの ID |
+| `send_webhook` | Webhook エンドポイントの ID |
+
+メール送信 (`send_mail_to_user` / `send_mail_to_specific_email`) では `--resource-id` の代わりに `--subject`、
+`--from-email-id` (送信元メールアドレスの ID)、`--body` (HTML 可) を指定します。
+`send_mail_to_specific_email` では `--recipient-email` も必要です。`--name` を省略すると種類の名前が付きます。
+
+## API
+
+`funnels` / `pages` / `triggers` / `actions` の各コマンドは REST API (`/funnels`、`/funnel_steps`、
+`/funnel_steps/{id}/triggers`、`/funnel_step_triggers/{id}/actions`) を OAuth アクセストークンで呼び出します。仕様は `/api-docs` を参照してください。
