@@ -265,3 +265,21 @@ funnel broadcast-mails create \
 ```
 
 `--tag-id` は複数回指定できます。`newsletter create` と `newsletters create` も同じコマンドの別名です。
+
+## ステップメールの作成
+
+既存のシーケンスにステップメールを追加できます。本文は Markdown で指定し、遅延は必須です。
+
+```bash
+funnel sequence-mails create \
+  --sequence-id 12 \
+  --subject "登録ありがとうございます" \
+  --content-file step-mail.md \
+  --from-email-id 1 \
+  --delay-amount 1 \
+  --delay-unit days \
+  --send-hours 10 \
+  --send-minutes 0
+```
+
+`step-mail create` と `step-mails create` も同じコマンドの別名です。`--status ready` を指定すると準備完了状態で作成できます。
