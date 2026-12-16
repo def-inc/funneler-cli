@@ -14,10 +14,37 @@ import (
 func newBroadcastMailsCommand(baseURL, profile func() string, jsonEnabled func() bool) *cobra.Command {
 	root := &cobra.Command{
 		Use:     "broadcast-mails",
-		Aliases: []string{"newsletter", "newsletters"},
+		Aliases: []string{"broadcasts", "newsletter", "newsletters"},
 		Short:   "Manage newsletter broadcasts",
 	}
 	root.AddCommand(newBroadcastMailCreateCommand(baseURL, profile, jsonEnabled))
+	root.AddCommand(newSiteRequestCommand("list", http.MethodGet, "/broadcast_mails", baseURL, profile, jsonEnabled, nil))
+	var id int64
+	get := newSiteRequestCommand("get", http.MethodGet, "/broadcast_mails", baseURL, profile, jsonEnabled, nil)
+	get.Flags().Int64Var(&id, "id", 0, "Broadcast ID")
+	get.RunE = func(cmd *cobra.Command, _ []string) error {
+		if id <= 0 {
+			return fmt.Errorf("provide a positive --id")
+		}
+		return runSiteRequest(cmd, http.MethodGet, fmt.Sprintf("/broadcast_mails/%d", id), baseURL(), profile(), jsonEnabled(), nil)
+	}
+	root.AddCommand(get)
+	remove := &cobra.Command{Use: "delete", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if id <= 0 {
+			return fmt.Errorf("provide a positive --id")
+		}
+		return runSiteRequest(cmd, http.MethodDelete, fmt.Sprintf("/broadcast_mails/%d", id), baseURL(), profile(), jsonEnabled(), nil)
+	}}
+	remove.Flags().Int64Var(&id, "id", 0, "Broadcast ID")
+	root.AddCommand(remove)
+	send := &cobra.Command{Use: "send", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if id <= 0 {
+			return fmt.Errorf("provide a positive --id")
+		}
+		return runSiteRequest(cmd, http.MethodPost, fmt.Sprintf("/broadcast_mails/%d/send", id), baseURL(), profile(), jsonEnabled(), nil)
+	}}
+	send.Flags().Int64Var(&id, "id", 0, "Broadcast ID")
+	root.AddCommand(send)
 	return root
 }
 

@@ -34,7 +34,7 @@ func newPageCreateCommand(baseURL, profile func() string, jsonEnabled func() boo
 			if slug != "" {
 				args["slug"] = slug
 			}
-			page, err := callAPI(cmd, baseURL(), profile(), http.MethodPost, "/funnel_steps", "create page", args)
+			page, err := callAPI(cmd, baseURL(), profile(), http.MethodPost, "/workflow_pages", "create page", args)
 			if err != nil {
 				return err
 			}
@@ -79,7 +79,7 @@ func newPageUpdateCommand(baseURL, profile func() string, jsonEnabled func() boo
 				return err
 			}
 
-			path := fmt.Sprintf("/funnel_steps/%d", pageID)
+			path := fmt.Sprintf("/workflow_pages/%d", pageID)
 			page, err := callAPI(cmd, baseURL(), profile(), http.MethodPatch, path, "update page", map[string]any{
 				"component_layout": components,
 			})

@@ -20,7 +20,7 @@ func newTriggerCreateCommand(baseURL, profile func() string, jsonEnabled func() 
 			if pageID <= 0 {
 				return fmt.Errorf("provide a positive --page-id")
 			}
-			path := fmt.Sprintf("/funnel_steps/%d/triggers", pageID)
+			path := fmt.Sprintf("/workflow_pages/%d/triggers", pageID)
 			args := map[string]any{"trigger_type": triggerType}
 			if componentID != "" {
 				args["component_id"] = componentID

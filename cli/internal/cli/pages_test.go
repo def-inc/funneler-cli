@@ -12,7 +12,7 @@ import (
 func TestPagesCreate(t *testing.T) {
 	t.Setenv("FUNNEL_ACCESS_TOKEN", "test-token")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/funnel_steps" || r.Header.Get("Authorization") != "Bearer test-token" {
+		if r.Method != http.MethodPost || r.URL.Path != "/workflow_pages" || r.Header.Get("Authorization") != "Bearer test-token" {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 		}
 		var request struct {
@@ -47,7 +47,7 @@ func TestPagesCreate(t *testing.T) {
 func TestPagesUpdate(t *testing.T) {
 	t.Setenv("FUNNEL_ACCESS_TOKEN", "test-token")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPatch || r.URL.Path != "/funnel_steps/42" || r.Header.Get("Authorization") != "Bearer test-token" {
+		if r.Method != http.MethodPatch || r.URL.Path != "/workflow_pages/42" || r.Header.Get("Authorization") != "Bearer test-token" {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 		}
 		var request struct {

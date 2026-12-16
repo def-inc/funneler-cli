@@ -248,8 +248,9 @@ funnel actions create --trigger-id 7 --type send_mail_to_user --subject "よう�
 
 ## API
 
-`funnels` / `pages` / `triggers` / `actions` の各コマンドは REST API (`/funnels`、`/funnel_steps`、
-`/funnel_steps/{id}/triggers`、`/funnel_step_triggers/{id}/actions`) を OAuth アクセストークンで呼び出します。仕様は `/api-docs` を参照してください。
+`funnels` / `pages` / `triggers` / `actions` の各コマンドは REST API (`/funnels`、`/workflow_pages`、
+`/workflow_pages/{id}/triggers`、`/funnel_step_triggers/{id}/actions`) を OAuth アクセストークンで呼び出します。仕様は `/api-docs` を参照してください。
+旧CLI・外部連携向けに `/funnel_steps` とその配下は同じ WorkflowPage API の別名として維持します。ページIDと `step_type` などの入出力は共通です。
 
 ## ニュースレターの作成
 
@@ -283,3 +284,19 @@ funnel sequence-mails create \
 ```
 
 `step-mail create` と `step-mails create` も同じコマンドの別名です。`--status ready` を指定すると準備完了状態で作成できます。
+
+## メール関連リソース
+
+各コマンドは REST API を呼び出します。`--json` を付けると API レスポンスをそのまま出力します。
+
+```bash
+funnel broadcasts list
+funnel sequences list
+funnel sequence-mails list --sequence-id 12
+funnel emails list
+funnel emails reconfirm --id 1
+funnel sending-domains list
+funnel sending-domains verify --id 1
+```
+
+`sequences`、`emails`、`sending-domains` では `list`、`get`、`create`、`update`、`delete` を利用できます（送信ドメインは `verify` も利用できます）。

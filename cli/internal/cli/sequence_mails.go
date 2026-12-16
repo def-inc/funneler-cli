@@ -17,6 +17,27 @@ func newSequenceMailsCommand(baseURL, profile func() string, jsonEnabled func() 
 		Short:   "Manage sequence emails",
 	}
 	root.AddCommand(newSequenceMailCreateCommand(baseURL, profile, jsonEnabled))
+	var sequenceID int64
+	list := &cobra.Command{Use: "list", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if sequenceID <= 0 {
+			return fmt.Errorf("provide a positive --sequence-id")
+		}
+		return runSiteRequest(cmd, http.MethodGet, fmt.Sprintf("/sequences/%d/sequence_mails", sequenceID), baseURL(), profile(), jsonEnabled(), nil)
+	}}
+	list.Flags().Int64Var(&sequenceID, "sequence-id", 0, "Sequence ID")
+	root.AddCommand(list)
+	var id int64
+	for _, method := range []struct{ name, verb string }{{"update", http.MethodPatch}, {"delete", http.MethodDelete}} {
+		command := method
+		item := &cobra.Command{Use: command.name, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+			if id <= 0 {
+				return fmt.Errorf("provide a positive --id")
+			}
+			return runSiteRequest(cmd, command.verb, fmt.Sprintf("/sequence_mails/%d", id), baseURL(), profile(), jsonEnabled(), map[string]any{})
+		}}
+		item.Flags().Int64Var(&id, "id", 0, "Sequence email ID")
+		root.AddCommand(item)
+	}
 	return root
 }
 
