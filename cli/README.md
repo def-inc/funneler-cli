@@ -17,7 +17,9 @@ go run ./cmd/funnel version
 `cli/VERSION` で管理し、`main` に変更が入るとGitHub Actionsがリリースを自動作成します。
 CLIをリリースするときは、CLIの変更と一緒に `cli/VERSION` を更新してください。
 現在の CLI のバージョンは `funnel version` で確認できます。TTY で実行した場合、24時間に1回だけ GitHub
-Releases を確認し、新しい版があれば標準エラーで通知します。確認結果は
+Releases を確認し、新しい版があれば通常コマンドやヘルプの表示時に標準エラーで通知します。
+色対応の端末では警告を黄色で表示します。色を無効にするには `NO_COLOR=1` を設定してください。
+確認結果は
 `~/.cache/funnel/update-check.json` に保存されます。確認を無効にするには、
 `FUNNEL_NO_UPDATE_CHECK=1` または `--no-update-check` を使用してください。
 

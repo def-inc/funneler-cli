@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -26,6 +27,10 @@ func Execute() {
 }
 
 func NewRootCommand() *cobra.Command {
+	return newRootCommand(isTTY(os.Stderr), update.NewClient().Check)
+}
+
+func newRootCommand(tty bool, check func(context.Context) (string, error)) *cobra.Command {
 	baseURL := os.Getenv("FUNNEL_BASE_URL")
 	if baseURL == "" {
 		baseURL = defaultBaseURL
@@ -38,16 +43,29 @@ func NewRootCommand() *cobra.Command {
 	noUpdateCheck := os.Getenv("FUNNEL_NO_UPDATE_CHECK") == "1"
 	jsonOutput := false
 	root := &cobra.Command{Use: "funnel", Short: "Funnel command-line client"}
-	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
-		if noUpdateCheck || jsonOutput || cmd.Name() == "version" || cmd.Name() == "upgrade" || !isTTY(os.Stderr) {
-			return nil
+	checked := false
+	notify := func(cmd *cobra.Command) {
+		if checked || noUpdateCheck || jsonOutput || !tty || version == "dev" || cmd.Name() == "version" || cmd.Name() == "upgrade" {
+			return
 		}
-		latest, err := update.NewClient().Check(cmd.Context())
-		if err == nil && update.IsNewer(version, latest) {
-			fmt.Fprintf(cmd.ErrOrStderr(), "A new version of funnel is available: v%s (current: %s)\nRun `funnel upgrade` to update.\n", latest, version)
+		checked = true
+		latest, err := check(root.Context())
+		if err != nil || !update.IsNewer(version, latest) {
+			return
 		}
-		return nil
+		message := fmt.Sprintf("A new version of funnel is available: v%s (current: %s)\nRun `funnel upgrade` to update.", strings.TrimPrefix(latest, "v"), version)
+		if term := os.Getenv("TERM"); term != "" && term != "dumb" && os.Getenv("NO_COLOR") == "" {
+			message = "\x1b[33m" + message + "\x1b[0m"
+		}
+		fmt.Fprintln(cmd.ErrOrStderr(), message)
 	}
+	root.PersistentPreRun = func(cmd *cobra.Command, _ []string) { notify(cmd) }
+	// Cobra skips pre-run hooks when it displays help directly.
+	help := root.HelpFunc()
+	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
+		notify(cmd)
+		help(cmd, args)
+	})
 	root.PersistentFlags().StringVar(&baseURL, "base-url", baseURL, "Funnel base URL")
 	root.PersistentFlags().StringVar(&profile, "profile", profile, "Authentication profile")
 	root.PersistentFlags().BoolVar(&noUpdateCheck, "no-update-check", noUpdateCheck, "Disable update checks")
