@@ -310,3 +310,47 @@ funnel sending-domains verify --id 1
 ```
 
 `sequences`、`emails`、`sending-domains` では `list`、`get`、`create`、`update`、`delete` を利用できます（送信ドメインは `verify` も利用できます）。
+
+## コース管理
+
+`courses list` で取得した `id` は、アクションの `register_course` と `unregister_course` にも使えます。以下の ID は実際の作成結果に合わせて置き換えてください。全コマンドで `--json` が使えます。
+
+```sh
+funnel courses list --json
+funnel courses create --name "入門講座" --description "全3回" --file cover.png
+funnel courses show --id 10
+funnel sections create --course-id 10 --name "第1章"
+funnel sections list --course-id 10
+funnel lessons create --section-id 20 --name "はじめに"
+funnel lessons list --section-id 20
+funnel lessons update --id 30 --submission-required=true
+funnel lessons contents create --lesson-id 30 --type text --body "ようこそ"
+funnel lessons contents create --lesson-id 30 --type embed --body '<iframe src="https://example.com"></iframe>'
+funnel lessons contents create --lesson-id 30 --type video --file intro.mp4
+funnel lessons contents create --lesson-id 30 --type pdf --file guide.pdf
+funnel lessons contents create --lesson-id 30 --type resource --file examples.zip
+funnel lessons contents list --lesson-id 30
+funnel lessons contents update --id 41 --body "講座へようこそ"
+funnel lessons contents sort --lesson-id 30 --ids 42,41,43,44,45
+funnel lessons publish --id 30
+funnel sections publish --id 20
+funnel courses publish --id 10
+funnel courses unpublish --id 10
+```
+
+- `courses`、`sections`、`lessons`、`lessons contents` の `show`、`update`、`delete` は対象の `--id` を指定します。親を削除すると配下の教材も削除されます。
+- `sort` は `list` と同じ親を指定し、一覧の全 ID を希望順に `--ids` で渡します。例えば `funnel sections sort --course-id 10 --ids 21,20` です。
+- `--file` はローカルファイルを multipart で API に送信します。コース画像は PNG、JPEG、WebP、GIF、動画は MP4（最大 1 GB）、PDF とリソースは各 20 MB までです。差し替えは `update --id 43 --file new.mp4` のように指定します。コンテンツの種類は変更できません。
+
+### コース価格
+
+価格は全操作で `--course-id` を指定します。個別の操作には一覧の `uuid` を使います。金額は円単位です。価格の作成では販売ファネルを自動作成しません。
+
+```sh
+funnel courses prices create --course-id 10 --name "通常" --plan-type onetime --amount 3000
+funnel courses prices create --course-id 10 --name "月額" --plan-type subscription --amount 980 --subscription-interval-unit month --subscription-interval-quantity 1
+funnel courses prices list --course-id 10 --json
+funnel courses prices show --course-id 10 --uuid "$UUID"
+funnel courses prices update --course-id 10 --uuid "$UUID" --name "早割"
+funnel courses prices delete --course-id 10 --uuid "$UUID"
+```

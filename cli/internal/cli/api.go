@@ -16,25 +16,30 @@ import (
 // response body. action names the operation in error messages, such as
 // "create page".
 func callAPI(cmd *cobra.Command, baseURL, profile, method, path, action string, payload map[string]any) (json.RawMessage, error) {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	return sendAPI(cmd, baseURL, profile, method, path, action, bytes.NewReader(body), "application/json", int64(len(body)), 30*time.Second)
+}
+
+func sendAPI(cmd *cobra.Command, baseURL, profile, method, path, action string, body io.Reader, contentType string, size int64, timeout time.Duration) (json.RawMessage, error) {
 	ctx := cmd.Context()
 	token, err := manager(baseURL, profile).Token(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("get Funnel credentials (run funnel auth login): %w", err)
 	}
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return nil, err
-	}
-	req, err := http.NewRequestWithContext(ctx, method, baseURL+path, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, method, baseURL+path, body)
 	if err != nil {
 		return nil, err
 	}
 	token.SetAuthHeader(req)
-	req.Header.Set("Content-Type", "application/json")
+	req.ContentLength = size
+	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("Accept", "application/json")
 
 	client := &http.Client{
-		Timeout: 30 * time.Second,
+		Timeout: timeout,
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
