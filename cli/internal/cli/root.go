@@ -75,6 +75,9 @@ func NewRootCommand() *cobra.Command {
 	root.AddCommand(funnelsCommand)
 	root.AddCommand(newVersionCommand(func() bool { return jsonOutput }, func() bool { return !noUpdateCheck }))
 	root.AddCommand(newUpgradeCommand(func() bool { return jsonOutput }))
+	for _, resource := range []string{"events", "schedules", "bookings"} {
+		root.AddCommand(newSchedulingCommand(resource, func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
+	}
 	root.AddCommand(newSiteCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
 	root.AddCommand(newBroadcastMailsCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
 	root.AddCommand(newSequenceMailsCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))

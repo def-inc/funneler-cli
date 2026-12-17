@@ -354,3 +354,40 @@ funnel courses prices show --course-id 10 --uuid "$UUID"
 funnel courses prices update --course-id 10 --uuid "$UUID" --name "早割"
 funnel courses prices delete --course-id 10 --uuid "$UUID"
 ```
+
+## イベント・スケジュール・予約
+
+各コマンドは REST API を使います。`--json` でレスポンスをそのまま出力します。
+以下の ID は例です。作成結果や一覧から取得した ID に置き換えてください。
+
+```bash
+# 月曜の受付時間を設定し、特定の日だけ時間を変更する（日曜が 0）
+funnel schedules create --payload '{"name":"相談枠","availability_rules_attributes":[{"day_of_week":1,"start_time":"09:00","end_time":"12:00"}]}' --json
+funnel schedules list --json
+funnel schedules update --id 3 --payload '{"date_overrides_attributes":[{"override_date":"2030-01-07","is_available":true,"date_override_slots_attributes":[{"start_time":"14:00","end_time":"16:00"}]}]}' --json
+funnel schedules get --id 3 --json
+
+# 主催者はテナントのオーナー。種類は作成時に指定する
+funnel events create --payload '{"name":"個別相談","event_kind":"meeting","schedule_id":3,"duration_minutes":30}' --json
+funnel events create --payload '{"name":"説明会","event_kind":"webinar","event_occurrences_attributes":[{"starts_at":"2030-01-10T10:00:00+09:00","max_attendees":20}]}' --json
+funnel events list --json
+funnel events get --id 2 --json
+funnel events update --id 2 --payload '{"published":true}' --json
+
+# 予約一覧にはキャンセル済みも含む。開始時刻を変更すると終了時刻も再計算される
+funnel bookings list --json
+funnel bookings update --id 4 --payload '{"starts_at":"2030-01-07T14:30:00+09:00","notes":"日時変更"}' --json
+funnel bookings cancel --id 4 --json
+```
+
+曜日ルール、日付別上書き、時間枠、ウェビナー開催日時は、各要素に `id` を付けると更新、
+`id` と `"_destroy":true` を付けると削除できます。終日休みには `"is_available":false` を指定します。
+予約の更新・キャンセル時に通知メールは送信されません。
+
+```bash
+funnel schedules update --id 3 --payload '{"date_overrides_attributes":[{"id":7,"is_available":false}]}' --json
+funnel schedules update --id 3 --payload '{"date_overrides_attributes":[{"id":7,"_destroy":true}]}' --json
+# イベントを削除すると関連する予約も削除される。使用中のスケジュールは削除不可
+funnel events delete --id 2 --json
+funnel schedules delete --id 3 --json
+```
