@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -130,12 +131,14 @@ func newPriceCreateCommand(baseURL, profile func() string, jsonEnabled func() bo
 	return cmd
 }
 
+var validUUID = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
 func newPriceUpdateCommand(baseURL, profile func() string, jsonEnabled func() bool) *cobra.Command {
-	var id, amount, intervalQuantity, trialDays int64
-	var name, planType, intervalUnit string
+	var amount, intervalQuantity, trialDays int64
+	var uuid, name, planType, intervalUnit string
 	cmd := &cobra.Command{Use: "update", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		if id <= 0 {
-			return fmt.Errorf("provide a positive --id")
+		if !validUUID.MatchString(uuid) {
+			return fmt.Errorf("provide a valid --uuid")
 		}
 		payload := map[string]any{}
 		if cmd.Flags().Changed("name") {
@@ -159,10 +162,10 @@ func newPriceUpdateCommand(baseURL, profile func() string, jsonEnabled func() bo
 		if len(payload) == 0 {
 			return fmt.Errorf("provide at least one price field to update")
 		}
-		return runProductRequest(cmd, http.MethodPatch, fmt.Sprintf("/prices/%d", id), baseURL(), profile(), jsonEnabled(), payload, "price update")
+		return runProductRequest(cmd, http.MethodPatch, "/prices/"+uuid, baseURL(), profile(), jsonEnabled(), payload, "price update")
 	}}
 	addPriceFlags(cmd, &name, &amount, &planType, &intervalUnit, &intervalQuantity, &trialDays)
-	cmd.Flags().Int64Var(&id, "id", 0, "Price ID")
+	cmd.Flags().StringVar(&uuid, "uuid", "", "Price UUID")
 	return cmd
 }
 
