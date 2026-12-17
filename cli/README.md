@@ -144,6 +144,15 @@ funnel tags delete --id 3
 funnel pricing-pages list --json
 funnel corporate-mission update --content '<p>ミッション</p>'
 funnel tenant update --payload '{"service_name":"新サービス"}'
+
+funnel products list --json
+funnel products create --name "入門講座" --price-name "無料プラン" --plan-type free
+funnel products show --id 12 --json
+funnel products update --id 12 --name "更新後の商品名"
+funnel products delete --id 12
+funnel prices list --product-id 12 --json
+funnel prices create --product-id 12 --name "月額プラン" --amount 3000 --plan-type subscription --subscription-interval-unit month --subscription-interval-quantity 1
+funnel prices update --id 34 --name "更新後の価格"
 ```
 
 ファネルステップ種別カテゴリの ID を指定して、空のファネルを作成します。

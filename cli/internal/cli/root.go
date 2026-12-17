@@ -85,6 +85,8 @@ func NewRootCommand() *cobra.Command {
 	root.AddCommand(newSiteResourceCommand("corporate-mission", "/corporate_mission", func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
 	root.AddCommand(newSiteGetUpdateCommand("tenant", "/tenant", func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
 	root.AddCommand(newSiteGetUpdateCommand("tags", "/tags", func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
+	root.AddCommand(newProductsCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
+	root.AddCommand(newPricesCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
 
 	return root
 }
