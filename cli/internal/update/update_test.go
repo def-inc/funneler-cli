@@ -42,7 +42,6 @@ func TestCheckUsesCacheWithinInterval(t *testing.T) {
 		Repository: "ignored", Now: func() time.Time { return now },
 		CacheDir: func() (string, error) { return cacheDir, nil },
 	}
-	// latestRelease uses the GitHub URL, so return a synthetic response.
 	client.HTTPClient = &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		requests++
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"tag_name":"funnel-cli-v0.2.0"}`)), Header: make(http.Header), Request: req}, nil
@@ -65,3 +64,35 @@ func TestCheckUsesCacheWithinInterval(t *testing.T) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestExplicitChecksRefreshNotificationCache(t *testing.T) {
+	dir := t.TempDir()
+	client := NewClient()
+	client.CacheDir = func() (string, error) { return dir, nil }
+	requests := 0
+	tag := "v0.1.8"
+	client.HTTPClient = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		requests++
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"tag_name":"funnel-cli-` + tag + `"}`))}, nil
+	})}
+	ctx := context.Background()
+	check := func(wantRequests int) {
+		t.Helper()
+		got, err := client.Check(ctx)
+		if err != nil || got != tag || requests != wantRequests {
+			t.Fatalf("Check returned %q, %v after %d requests, want %q after %d", got, err, requests, tag, wantRequests)
+		}
+	}
+	check(1)
+	tag = "v0.1.10"
+	if got, err := client.Refresh(ctx); err != nil || got != tag {
+		t.Fatalf("Refresh returned %q, %v", got, err)
+	}
+	check(2)
+	tag = "v0.1.11"
+	// Stop before downloading a binary by returning a release without assets.
+	if err := client.Upgrade(ctx, io.Discard, false); err == nil || !strings.Contains(err.Error(), "missing") {
+		t.Fatalf("unexpected upgrade error: %v", err)
+	}
+	check(3)
+}

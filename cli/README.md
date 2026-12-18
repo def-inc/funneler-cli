@@ -16,12 +16,17 @@ go run ./cmd/funnel version
 リリース版ではビルド時にバージョンが埋め込まれます。バージョンはリポジトリの
 `cli/VERSION` で管理し、`main` に変更が入るとGitHub Actionsがリリースを自動作成します。
 CLIをリリースするときは、CLIの変更と一緒に `cli/VERSION` を更新してください。
-現在の CLI のバージョンは `funnel version` で確認できます。TTY で実行した場合、24時間に1回だけ GitHub
-Releases を確認し、新しい版があれば通常コマンドやヘルプの表示時に標準エラーで通知します。
-色対応の端末では警告を黄色で表示します。色を無効にするには `NO_COLOR=1` を設定してください。
-確認結果は
-`~/.cache/funnel/update-check.json` に保存されます。確認を無効にするには、
-`FUNNEL_NO_UPDATE_CHECK=1` または `--no-update-check` を使用してください。
+
+- `funnel version` は通信せず、インストール済みのバージョンを表示します。
+- 通常コマンドやヘルプの更新通知は、TTY での実行時に GitHub Releases の確認結果を24時間再利用します。
+  新しい版がある場合は標準エラーに表示します。色対応の端末では警告を黄色で表示します。
+  色を無効にするには `NO_COLOR=1` を設定してください。
+- `funnel version --json` と `funnel upgrade` は毎回 GitHub Releases を確認し、取得に成功すると通知用キャッシュを更新します。
+
+キャッシュの保存先は macOS では `~/Library/Caches/funnel/update-check.json`、
+Linux では `$XDG_CACHE_HOME/funnel/update-check.json`（既定は `~/.cache/funnel/update-check.json`）です。
+`FUNNEL_NO_UPDATE_CHECK=1` または `--no-update-check` で通常の更新通知と
+`version --json` の最新版確認を無効にできます。明示的な `upgrade` は引き続き通信します。
 
 リリースアセットとCLIソースの公開先は、publicな
 [`def-inc/funneler-cli`](https://github.com/def-inc/funneler-cli) リポジトリです。

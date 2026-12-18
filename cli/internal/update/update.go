@@ -30,6 +30,10 @@ type Cache struct {
 
 type Release struct {
 	TagName string `json:"tag_name"`
+	Assets  []struct {
+		Name               string `json:"name"`
+		BrowserDownloadURL string `json:"browser_download_url"`
+	} `json:"assets"`
 }
 
 type Client struct {
@@ -48,19 +52,27 @@ func (c *Client) Check(ctx context.Context) (string, error) {
 		return cached.LatestVersion, nil
 	}
 
-	release, err := c.latestRelease(ctx)
+	latest, err := c.Refresh(ctx)
 	if err != nil {
 		// A failed check is also cached so a GitHub outage cannot cause a request
 		// on every CLI invocation.
 		_ = c.writeCache(Cache{CheckedAt: c.Now()})
 		return "", err
 	}
-	latest := strings.TrimPrefix(release.TagName, releasePrefix)
-	_ = c.writeCache(Cache{CheckedAt: c.Now(), LatestVersion: latest})
+
 	return latest, nil
 }
 
-func (c *Client) latestRelease(ctx context.Context) (Release, error) {
+// Refresh bypasses the notification cache and updates it on success.
+func (c *Client) Refresh(ctx context.Context) (string, error) {
+	release, err := c.refreshRelease(ctx)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimPrefix(release.TagName, releasePrefix), nil
+}
+
+func (c *Client) refreshRelease(ctx context.Context) (Release, error) {
 	client := c.HTTPClient
 	if client == nil {
 		client = http.DefaultClient
@@ -85,6 +97,7 @@ func (c *Client) latestRelease(ctx context.Context) (Release, error) {
 	if !strings.HasPrefix(release.TagName, releasePrefix) {
 		return Release{}, fmt.Errorf("latest release has unexpected tag %q", release.TagName)
 	}
+	_ = c.writeCache(Cache{CheckedAt: c.Now(), LatestVersion: strings.TrimPrefix(release.TagName, releasePrefix)})
 	return release, nil
 }
 
@@ -191,7 +204,7 @@ func versionParts(version string) ([3]int, string) {
 }
 
 func (c *Client) Upgrade(ctx context.Context, out io.Writer, jsonOutput bool) error {
-	release, err := c.release(ctx)
+	release, err := c.refreshRelease(ctx)
 	if err != nil {
 		return err
 	}
@@ -235,39 +248,6 @@ func (c *Client) Upgrade(ctx context.Context, out io.Writer, jsonOutput bool) er
 		_, _ = fmt.Fprintf(out, "Updated funnel to %s\n", strings.TrimPrefix(release.TagName, releasePrefix))
 	}
 	return nil
-}
-
-type releaseResponse struct {
-	TagName string `json:"tag_name"`
-	Assets  []struct {
-		Name               string `json:"name"`
-		BrowserDownloadURL string `json:"browser_download_url"`
-	} `json:"assets"`
-}
-
-func (c *Client) release(ctx context.Context) (releaseResponse, error) {
-	client := c.HTTPClient
-	if client == nil {
-		client = http.DefaultClient
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.github.com/repos/"+c.Repository+"/releases/latest", nil)
-	if err != nil {
-		return releaseResponse{}, err
-	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	resp, err := client.Do(req)
-	if err != nil {
-		return releaseResponse{}, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return releaseResponse{}, fmt.Errorf("latest release request failed: %s", resp.Status)
-	}
-	var release releaseResponse
-	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
-		return releaseResponse{}, err
-	}
-	return release, nil
 }
 
 func (c *Client) download(ctx context.Context, url string) ([]byte, error) {

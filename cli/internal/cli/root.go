@@ -128,7 +128,7 @@ func newVersionCommand(jsonEnabled, updatesEnabled func() bool) *cobra.Command {
 			}
 			result := map[string]interface{}{"version": version, "update_available": false}
 			if updatesEnabled() {
-				latest, err := update.NewClient().Check(cmd.Context())
+				latest, err := update.NewClient().Refresh(cmd.Context())
 				if err != nil {
 					result["update_check_error"] = err.Error()
 				} else {
