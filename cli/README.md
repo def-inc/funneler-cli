@@ -168,6 +168,10 @@ funnel prices update --uuid 12345678-abcd-4000-8000-123456789abc --name "更新�
 ```bash
 funnel funnels create --name "リード獲得ファネル" --category-id 1
 funnel funnels create --name "リード獲得ファネル" --category-id 1 --json
+funnel funnels list --json
+funnel funnels show --id 123
+funnel funnels update --id 123 --name "更新後のファネル"
+funnel funnels delete --id 123
 ```
 
 作成結果には、後続の `pages create --funnel-id <ID>` で使えるファネル ID が含まれます。
@@ -177,6 +181,22 @@ funnel funnels create --name "リード獲得ファネル" --category-id 1 --jso
 ```bash
 funnel auth login
 funnel pages create --funnel-id 123 --name "登録ページ" --step-type optin_page --components page.json --json
+funnel pages list --json
+funnel pages show --id 456
+funnel pages publish --id 456
+funnel pages unpublish --id 456
+funnel pages delete --id 456
+```
+
+トリガーとアクションも REST API 経由で操作できます。
+
+```bash
+funnel triggers list --page-id 456 --json
+funnel triggers update --id 789 --name "フォーム送信後"
+funnel triggers delete --id 789
+funnel actions list --trigger-id 789 --json
+funnel actions update --id 999 --name "タグを追加"
+funnel actions delete --id 999
 ```
 
 ページは下書きとして作成されます。`--components` を省略すると空のページを作成し、

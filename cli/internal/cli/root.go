@@ -81,15 +81,29 @@ func newRootCommand(tty bool, check func(context.Context) (string, error)) *cobr
 	pagesCommand := &cobra.Command{Use: "pages", Short: "Manage funnel pages"}
 	pagesCommand.AddCommand(newPageCreateCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
 	pagesCommand.AddCommand(newPageUpdateCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
+	pagesCommand.AddCommand(newJSONResourceCommand("pages", "/workflow_pages", "pages", func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }).Commands()[0])
+	for _, command := range newPageManagementCommands(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }) {
+		pagesCommand.AddCommand(command)
+	}
 	root.AddCommand(pagesCommand)
 	triggersCommand := &cobra.Command{Use: "triggers", Short: "Manage funnel triggers"}
 	triggersCommand.AddCommand(newTriggerCreateCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
+	for _, command := range newTriggerManagementCommands(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }) {
+		triggersCommand.AddCommand(command)
+	}
 	root.AddCommand(triggersCommand)
 	actionsCommand := &cobra.Command{Use: "actions", Short: "Manage funnel actions"}
 	actionsCommand.AddCommand(newActionCreateCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
+	for _, command := range newActionManagementCommands(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }) {
+		actionsCommand.AddCommand(command)
+	}
 	root.AddCommand(actionsCommand)
 	funnelsCommand := &cobra.Command{Use: "funnels", Short: "Manage funnels"}
 	funnelsCommand.AddCommand(newFunnelCreateCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
+	funnelsCommand.AddCommand(newJSONResourceCommand("funnels", "/funnels", "funnels", func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }).Commands()[0])
+	for _, command := range newFunnelManagementCommands(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }) {
+		funnelsCommand.AddCommand(command)
+	}
 	root.AddCommand(funnelsCommand)
 	root.AddCommand(newVersionCommand(func() bool { return jsonOutput }, func() bool { return !noUpdateCheck }))
 	root.AddCommand(newUpgradeCommand(func() bool { return jsonOutput }))
