@@ -172,6 +172,23 @@ funnel webhooks update --id 3 --payload '{"memo":"更新後の通知"}'
 funnel webhooks delete --id 3
 ```
 
+## ユーザーと受講登録
+
+ユーザー管理と受講登録は REST API 経由で操作できます。CSV は Dashboard と同じ
+インポート用フォーマットを使用します。
+
+```bash
+funnel users list --query "田中" --json
+funnel users show --id 12 --json
+funnel users create --email user@example.com --name "田中 太郎"
+funnel users update --id 12 --name "田中 次郎"
+funnel users delete --id 12
+funnel users import --file users.csv --json
+funnel enrollments list --user-id 12 --json
+funnel enrollments create --user-id 12 --course-id 3
+funnel enrollments delete --id 44
+```
+
 ファネルステップ種別カテゴリの ID を指定して、空のファネルを作成します。
 
 ```bash

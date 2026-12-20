@@ -125,6 +125,8 @@ func newRootCommand(tty bool, check func(context.Context) (string, error)) *cobr
 	root.AddCommand(newSiteGetUpdateCommand("webhooks", "/webhook_endpoints", func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
 	addCourseCommands(root, func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput })
 	root.AddCommand(newPricesCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
+	root.AddCommand(newUsersCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
+	root.AddCommand(newEnrollmentsCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
 
 	return root
 }
