@@ -161,6 +161,15 @@ funnel prices list --product-id 12 --json
 funnel prices create --product-id 12 --name "月額プラン" --amount 3000 --plan-type subscription --subscription-interval-unit month --subscription-interval-quantity 1
 # prices list --json の uuid を指定
 funnel prices update --uuid 12345678-abcd-4000-8000-123456789abc --name "更新後の価格"
+
+funnel campaigns list --json
+funnel campaigns create --name "春のキャンペーン" --campaign-type evergreen --deadline-days 3 --json
+funnel campaigns update --id 12 --name "更新後のキャンペーン"
+funnel campaigns delete --id 12
+funnel webhooks list --json
+funnel webhooks create --payload '{"url":"https://hooks.slack.com/services/T000/B000/XXX","memo":"通知"}' --json
+funnel webhooks update --id 3 --payload '{"memo":"更新後の通知"}'
+funnel webhooks delete --id 3
 ```
 
 ファネルステップ種別カテゴリの ID を指定して、空のファネルを作成します。
