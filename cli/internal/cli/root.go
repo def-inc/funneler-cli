@@ -93,6 +93,9 @@ func newRootCommand(tty bool, check func(context.Context) (string, error)) *cobr
 	for _, command := range newPageManagementCommands(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }) {
 		pagesCommand.AddCommand(command)
 	}
+	for _, command := range newPageAssociationCommands(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }) {
+		pagesCommand.AddCommand(command)
+	}
 	root.AddCommand(pagesCommand)
 	triggersCommand := &cobra.Command{Use: "triggers", Short: "Manage funnel triggers"}
 	triggersCommand.AddCommand(newTriggerCreateCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))

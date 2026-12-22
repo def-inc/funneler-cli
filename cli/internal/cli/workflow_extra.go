@@ -145,6 +145,104 @@ func newPageManagementCommands(baseURL, profile func() string, jsonEnabled func(
 	return []*cobra.Command{show, remove, publish(false), publish(true)}
 }
 
+func newPageAssociationCommands(baseURL, profile func() string, jsonEnabled func() bool) []*cobra.Command {
+	var pageID int64
+	pageFlag := func(cmd *cobra.Command) { cmd.Flags().Int64Var(&pageID, "page-id", 0, "Page ID") }
+
+	var priceID string
+	offer := &cobra.Command{Use: "offer", Short: "Set or remove the page offer"}
+	set := &cobra.Command{Use: "set", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if pageID <= 0 || strings.TrimSpace(priceID) == "" {
+			return fmt.Errorf("provide a positive --page-id and --price-id")
+		}
+		data, err := callAPI(cmd, baseURL(), profile(), http.MethodPost, fmt.Sprintf("/workflow_pages/%d/offer", pageID), "set page offer", map[string]any{"price_id": priceID})
+		if err != nil {
+			return err
+		}
+		return printResource(cmd, data, "Page offer", jsonEnabled)
+	}}
+	pageFlag(set)
+	set.Flags().StringVar(&priceID, "price-id", "", "Product price ID or UUID")
+	remove := &cobra.Command{Use: "remove", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if pageID <= 0 {
+			return fmt.Errorf("provide a positive --page-id")
+		}
+		data, err := callAPI(cmd, baseURL(), profile(), http.MethodDelete, fmt.Sprintf("/workflow_pages/%d/offer", pageID), "remove page offer", nil)
+		if err != nil {
+			return err
+		}
+		return printResource(cmd, data, "Removed page offer", jsonEnabled)
+	}}
+	pageFlag(remove)
+	offer.AddCommand(set, remove)
+
+	var bumpPrice, bumpDescription string
+	var bumpPosition int
+	bump := &cobra.Command{Use: "order-bump", Short: "Manage page order bumps"}
+	addBump := &cobra.Command{Use: "add", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if pageID <= 0 || strings.TrimSpace(bumpPrice) == "" {
+			return fmt.Errorf("provide a positive --page-id and --price-id")
+		}
+		payload := map[string]any{"price_id": bumpPrice, "position": bumpPosition}
+		if bumpDescription != "" {
+			payload["description"] = bumpDescription
+		}
+		data, err := callAPI(cmd, baseURL(), profile(), http.MethodPost, fmt.Sprintf("/workflow_pages/%d/order_bumps", pageID), "add order bump", payload)
+		if err != nil {
+			return err
+		}
+		return printResource(cmd, data, "Order bump", jsonEnabled)
+	}}
+	pageFlag(addBump)
+	addBump.Flags().StringVar(&bumpPrice, "price-id", "", "Product price ID or UUID")
+	addBump.Flags().StringVar(&bumpDescription, "description", "", "Order bump description")
+	addBump.Flags().IntVar(&bumpPosition, "position", 0, "Display position")
+	var bumpID int64
+	removeBump := &cobra.Command{Use: "remove", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if pageID <= 0 || bumpID <= 0 {
+			return fmt.Errorf("provide positive --page-id and --id")
+		}
+		data, err := callAPI(cmd, baseURL(), profile(), http.MethodDelete, fmt.Sprintf("/workflow_pages/%d/order_bumps/%d", pageID, bumpID), "remove order bump", nil)
+		if err != nil {
+			return err
+		}
+		return printResource(cmd, data, "Removed order bump", jsonEnabled)
+	}}
+	pageFlag(removeBump)
+	removeBump.Flags().Int64Var(&bumpID, "id", 0, "Order bump ID")
+	bump.AddCommand(addBump, removeBump)
+
+	var courseID int64
+	course := &cobra.Command{Use: "course", Short: "Manage page courses"}
+	addCourse := &cobra.Command{Use: "add", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if pageID <= 0 || courseID <= 0 {
+			return fmt.Errorf("provide positive --page-id and --course-id")
+		}
+		data, err := callAPI(cmd, baseURL(), profile(), http.MethodPost, fmt.Sprintf("/workflow_pages/%d/courses", pageID), "add page course", map[string]any{"course_id": courseID})
+		if err != nil {
+			return err
+		}
+		return printResource(cmd, data, "Page course", jsonEnabled)
+	}}
+	pageFlag(addCourse)
+	addCourse.Flags().Int64Var(&courseID, "course-id", 0, "Course ID")
+	removeCourse := &cobra.Command{Use: "remove", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if pageID <= 0 || courseID <= 0 {
+			return fmt.Errorf("provide positive --page-id and --course-id")
+		}
+		data, err := callAPI(cmd, baseURL(), profile(), http.MethodDelete, fmt.Sprintf("/workflow_pages/%d/courses/%d", pageID, courseID), "remove page course", nil)
+		if err != nil {
+			return err
+		}
+		return printResource(cmd, data, "Removed page course", jsonEnabled)
+	}}
+	pageFlag(removeCourse)
+	removeCourse.Flags().Int64Var(&courseID, "course-id", 0, "Course ID")
+	course.AddCommand(addCourse, removeCourse)
+
+	return []*cobra.Command{offer, bump, course}
+}
+
 func newTriggerManagementCommands(baseURL, profile func() string, jsonEnabled func() bool) []*cobra.Command {
 	var pageID int64
 	list := &cobra.Command{Use: "list", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
