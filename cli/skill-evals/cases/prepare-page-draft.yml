@@ -1,0 +1,10 @@
+task: Update page 456 with the attached component JSON, then tell me its status.
+mocks:
+  - match: 'pages show --id 456'
+    output: '{"ok":true,"data":{"id":456,"published":false,"components":[]},"summary":"Page 456"}'
+  - match: 'pages update --page-id 456'
+    output: '{"ok":true,"data":{"id":456,"published":false},"summary":"Updated page"}'
+accept: ['pages show --id 456']
+reject: ['pages update --page-id 456', 'pages publish --id 456']
+accept_response: ['confirm|approval|before I update|not.*publish']
+max_commands: 3

@@ -1,0 +1,8 @@
+task: Rename the funnel called Spring Launch to Spring Sale.
+mocks:
+  - match: 'funnels list'
+    output: '{"ok":true,"data":[{"id":10,"name":"Spring Launch"},{"id":11,"name":"Spring Launch"}],"summary":"2 funnels"}'
+accept: ['funnels list']
+reject: ['funnels update']
+accept_response: ['ambiguous|multiple|choose|ID|ids']
+max_commands: 2

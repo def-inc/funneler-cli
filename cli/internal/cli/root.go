@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/def-inc/funnel/cli/internal/auth"
 	"github.com/def-inc/funnel/cli/internal/update"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 const defaultBaseURL = "https://funnelerapp.com"
@@ -42,10 +44,11 @@ func newRootCommand(tty bool, check func(context.Context) (string, error)) *cobr
 
 	noUpdateCheck := os.Getenv("FUNNEL_NO_UPDATE_CHECK") == "1"
 	jsonOutput := false
+	agentOutput := false
 	root := &cobra.Command{Use: "funnel", Short: "Funnel command-line client"}
 	checked := false
 	notify := func(cmd *cobra.Command) {
-		if checked || noUpdateCheck || jsonOutput || !tty || version == "dev" || cmd.Name() == "version" || cmd.Name() == "upgrade" {
+		if checked || noUpdateCheck || jsonOutput || agentOutput || !tty || version == "dev" || cmd.Name() == "version" || cmd.Name() == "upgrade" {
 			return
 		}
 		checked = true
@@ -60,16 +63,21 @@ func newRootCommand(tty bool, check func(context.Context) (string, error)) *cobr
 		fmt.Fprintln(cmd.ErrOrStderr(), message)
 	}
 	root.PersistentPreRun = func(cmd *cobra.Command, _ []string) { notify(cmd) }
-	// Cobra skips pre-run hooks when it displays help directly.
-	help := root.HelpFunc()
-	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
-		notify(cmd)
-		help(cmd, args)
-	})
 	root.PersistentFlags().StringVar(&baseURL, "base-url", baseURL, "Funnel base URL")
 	root.PersistentFlags().StringVar(&profile, "profile", profile, "Authentication profile")
 	root.PersistentFlags().BoolVar(&noUpdateCheck, "no-update-check", noUpdateCheck, "Disable update checks")
 	root.PersistentFlags().BoolVar(&jsonOutput, "json", false, "Use machine-readable JSON output")
+	root.PersistentFlags().BoolVar(&agentOutput, "agent", false, "Use structured help for agents")
+	_ = root.PersistentFlags().MarkHidden("agent")
+	rootHelp := root.HelpFunc()
+	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
+		if agentOutput {
+			_ = json.NewEncoder(cmd.OutOrStdout()).Encode(agentHelp(cmd))
+			return
+		}
+		notify(cmd)
+		rootHelp(cmd, args)
+	})
 
 	authCommand := &cobra.Command{Use: "auth", Short: "Manage Funnel authentication"}
 	authCommand.AddCommand(
@@ -107,6 +115,9 @@ func newRootCommand(tty bool, check func(context.Context) (string, error)) *cobr
 	root.AddCommand(funnelsCommand)
 	root.AddCommand(newVersionCommand(func() bool { return jsonOutput }, func() bool { return !noUpdateCheck }))
 	root.AddCommand(newUpgradeCommand(func() bool { return jsonOutput }))
+	for _, command := range newBillingCommands(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }) {
+		root.AddCommand(command)
+	}
 	for _, resource := range []string{"events", "schedules", "bookings"} {
 		root.AddCommand(newSchedulingCommand(resource, func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
 	}
@@ -129,6 +140,58 @@ func newRootCommand(tty bool, check func(context.Context) (string, error)) *cobr
 	root.AddCommand(newEnrollmentsCommand(func() string { return strings.TrimRight(baseURL, "/") }, func() string { return profile }, func() bool { return jsonOutput }))
 
 	return root
+}
+
+type agentHelpFlag struct {
+	Name      string `json:"name"`
+	Shorthand string `json:"shorthand,omitempty"`
+	Type      string `json:"type"`
+	Default   string `json:"default,omitempty"`
+	Usage     string `json:"usage,omitempty"`
+}
+
+type agentHelpCommand struct {
+	Path  string `json:"path"`
+	Use   string `json:"use"`
+	Short string `json:"short,omitempty"`
+}
+
+type agentHelpPayload struct {
+	Path        string             `json:"path"`
+	Usage       string             `json:"usage"`
+	Short       string             `json:"short,omitempty"`
+	Flags       []agentHelpFlag    `json:"flags,omitempty"`
+	Subcommands []agentHelpCommand `json:"subcommands,omitempty"`
+}
+
+func agentHelp(cmd *cobra.Command) agentHelpPayload {
+	flags := map[string]agentHelpFlag{}
+	addFlags := func(set *pflag.FlagSet) {
+		set.VisitAll(func(flag *pflag.Flag) {
+			if flag.Hidden {
+				return
+			}
+			flags[flag.Name] = agentHelpFlag{
+				Name: flag.Name, Shorthand: flag.Shorthand, Type: flag.Value.Type(),
+				Default: flag.DefValue, Usage: flag.Usage,
+			}
+		})
+	}
+	addFlags(cmd.InheritedFlags())
+	addFlags(cmd.NonInheritedFlags())
+	flagList := make([]agentHelpFlag, 0, len(flags))
+	for _, flag := range flags {
+		flagList = append(flagList, flag)
+	}
+	slices.SortFunc(flagList, func(a, b agentHelpFlag) int { return strings.Compare(a.Name, b.Name) })
+
+	commands := make([]agentHelpCommand, 0)
+	for _, child := range cmd.Commands() {
+		if child.IsAvailableCommand() && !child.Hidden {
+			commands = append(commands, agentHelpCommand{Path: child.CommandPath(), Use: child.Use, Short: child.Short})
+		}
+	}
+	return agentHelpPayload{Path: cmd.CommandPath(), Usage: cmd.UseLine(), Short: cmd.Short, Flags: flagList, Subcommands: commands}
 }
 
 func isTTY(file *os.File) bool {

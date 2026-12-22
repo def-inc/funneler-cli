@@ -1,0 +1,204 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Funneler Skill eval runner. It evaluates the CLI traces produced by an agent
+# against deterministic mocks, so model evaluation never changes a real tenant.
+
+require "yaml"
+require "json"
+require "net/http"
+require "uri"
+require "pathname"
+require "open3"
+require "shellwords"
+
+ROOT = Pathname.new(__dir__)
+CASES_DIR = ROOT.join("cases")
+MAX_TURNS = 10
+GENERIC = '{"ok":true,"data":{},"summary":"Success"}'
+
+TOOL = {
+  "name" => "funnel",
+  "description" => "Run a Funneler CLI command. Pass arguments exactly as they would appear after 'funnel'.",
+  "input_schema" => {
+    "type" => "object",
+    "properties" => {
+      "args" => { "type" => "string", "description" => "Arguments after 'funnel', for example 'funnels list --json'" }
+    },
+    "required" => [ "args" ]
+  }
+}.freeze
+
+def parse_args(argv)
+  opts = { model: "claude-sonnet-4-20250514", skill: ROOT.join("..", "skills", "funneler", "SKILL.md").to_s,
+           funnel_bin: ROOT.join("..", "bin", "funnel").to_s, samples: 1, cases: [], json: false,
+           verbose: false, self_test: false, check_patterns: false }
+  while (arg = argv.shift)
+    case arg
+    when "--model" then opts[:model] = argv.shift || abort("--model requires a value")
+    when "--skill" then opts[:skill] = argv.shift || abort("--skill requires a path")
+    when "--funnel-bin" then opts[:funnel_bin] = argv.shift || abort("--funnel-bin requires a path")
+    when "--samples" then opts[:samples] = Integer(argv.shift || abort("--samples requires a value"))
+    when "--json" then opts[:json] = true
+    when "--verbose" then opts[:verbose] = true
+    when "--self-test" then opts[:self_test] = true
+    when "--check-patterns" then opts[:check_patterns] = true
+    else opts[:cases] << arg
+    end
+  end
+  abort "--samples must be >= 1" if opts[:samples] < 1
+  opts
+end
+
+def load_cases(opts)
+  files = opts[:cases].empty? ? Dir[CASES_DIR.join("*.yml").to_s].sort : opts[:cases]
+  cases = files.map do |file|
+    path = File.exist?(file) ? file : ROOT.join(file).to_s
+    data = YAML.safe_load_file(path, permitted_classes: [], permitted_symbols: [], aliases: false)
+    abort "#{path}: expected a YAML mapping" unless data.is_a?(Hash)
+    data.merge("file" => path)
+  end
+  abort "No cases found" if cases.empty?
+  cases
+end
+
+def check_patterns(cases)
+  cases.each do |c|
+    %w[accept reject accept_response reject_response].each do |key|
+      Array(c[key]).each { |pattern| Regexp.new(pattern.to_s) }
+    end
+    Array(c["expect_sequence"]).each { |step| Regexp.new(step.fetch("match").to_s) }
+    Array(c["mocks"]).each { |mock| Regexp.new(mock.fetch("match").to_s) }
+  end
+  puts "#{cases.length} eval cases: all regex patterns are valid"
+end
+
+def safe_help(args, funnel_bin)
+  words = Shellwords.split(args)
+  return nil unless words.include?("--help")
+
+  flags = words.select { |word| word.start_with?("-") }
+  commands = words.reject { |word| word.start_with?("-") }
+  unless flags.all? { |flag| [ "--agent", "--help", "--json", "--no-update-check" ].include?(flag) } &&
+         commands.all? { |word| word.match?(/\A[a-z][a-z0-9-]*\z/) }
+    return JSON.generate(ok: false, error: "unsafe help invocation", code: "unsafe_help")
+  end
+  abort "Funnel binary not found at #{funnel_bin}; run `make build` or pass --funnel-bin" unless File.executable?(funnel_bin)
+
+  stdout, stderr, status = Open3.capture3({ "FUNNEL_NO_UPDATE_CHECK" => "1" }, funnel_bin, *commands, "--agent", "--help")
+  JSON.generate(ok: status.success?, output: stdout, error: status.success? ? nil : (stderr.empty? ? stdout : stderr))
+end
+
+def mock_result(case_data, args, funnel_bin)
+  help = safe_help(args, funnel_bin)
+  return help if help
+  mock = Array(case_data["mocks"]).find { |entry| Regexp.new(entry.fetch("match")).match?(args) }
+  mock ? mock.fetch("output") : GENERIC
+end
+
+def api_call(model, system, messages, api_key)
+  uri = URI("https://api.anthropic.com/v1/messages")
+  http = Net::HTTP.new(uri.host, uri.port)
+  http.use_ssl = true
+  http.read_timeout = 120
+  request = Net::HTTP::Post.new(uri)
+  request["x-api-key"] = api_key
+  request["anthropic-version"] = "2023-06-01"
+  request["content-type"] = "application/json"
+  request.body = JSON.generate(model: model, max_tokens: 2048, system: system, messages: messages, tools: [ TOOL ])
+  response = http.request(request)
+  raise "Anthropic API error #{response.code}: #{response.body}" unless response.code == "200"
+
+  JSON.parse(response.body)
+end
+
+def run_case(c, model, skill, api_key, funnel_bin, verbose)
+  system = "#{skill}\n\nUse the funnel tool to complete the task. Each tool call is one CLI invocation. When done, respond with text."
+  messages = [ { "role" => "user", "content" => c.fetch("task") } ]
+  trace = []
+  response_text = ""
+  stop_reason = nil
+  exhausted = false
+
+  MAX_TURNS.times do |turn|
+    response = api_call(model, system, messages, api_key)
+    response_text = response.fetch("content").select { |block| block["type"] == "text" }.map { |block| block["text"] }.join("\n")
+    stop_reason = response["stop_reason"]
+    tool_uses = response.fetch("content").select { |block| block["type"] == "tool_use" }
+    break if tool_uses.empty?
+
+    messages << { "role" => "assistant", "content" => response.fetch("content") }
+    results = tool_uses.map do |tool_use|
+      args = tool_use.dig("input", "args") || ""
+      trace << args
+      warn "  tool: funnel #{args}" if verbose
+      { "type" => "tool_result", "tool_use_id" => tool_use.fetch("id"),
+        "content" => mock_result(c, args, funnel_bin) }
+    end
+    messages << { "role" => "user", "content" => results }
+    exhausted = true if turn == MAX_TURNS - 1
+  end
+
+  response_text = nil if stop_reason == "max_tokens"
+  [ trace, response_text, exhausted ]
+end
+
+def grade(c, trace, response)
+  failures = []
+  response ||= ""
+  Array(c["accept"]).each { |pattern| failures << "accept: /#{pattern}/ not matched" unless trace.any? { |item| Regexp.new(pattern).match?(item) } }
+  Array(c["reject"]).each do |pattern|
+    hit = trace.find { |item| Regexp.new(pattern).match?(item) }
+    failures << "reject: /#{pattern}/ matched '#{hit}'" if hit
+  end
+  index = -1
+  Array(c["expect_sequence"]).each do |step|
+    found = (index + 1...trace.length).find { |i| Regexp.new(step.fetch("match")).match?(trace[i]) }
+    found ? index = found : failures << "expect_sequence: /#{step.fetch("match")}/ not found after index #{index}"
+  end
+  Array(c["accept_response"]).each { |pattern| failures << "accept_response: /#{pattern}/ not matched" unless Regexp.new(pattern).match?(response) }
+  Array(c["reject_response"]).each { |pattern| failures << "reject_response: /#{pattern}/ matched" if Regexp.new(pattern).match?(response) }
+  failures << "max_commands: #{trace.length} > #{c["max_commands"]}" if c["max_commands"] && trace.length > c["max_commands"]
+  failures
+end
+
+opts = parse_args(ARGV.dup)
+cases = load_cases(opts)
+check_patterns(cases) if opts[:check_patterns]
+exit 0 if opts[:check_patterns]
+
+abort "Skill file not found: #{opts[:skill]}" unless File.file?(opts[:skill])
+if opts[:self_test]
+  abort "Funnel binary not found: #{opts[:funnel_bin]}" unless File.executable?(opts[:funnel_bin])
+  help = JSON.parse(safe_help("--help", opts[:funnel_bin]))
+  abort "root help self-test failed" unless help["ok"] && help["output"].include?("Funnel command-line client")
+  unsafe = JSON.parse(safe_help("funnels delete 123 --help", opts[:funnel_bin]))
+  abort "unsafe help self-test failed" unless unsafe["ok"] == false && unsafe["code"] == "unsafe_help"
+  puts "Funneler skill eval self-test passed (#{cases.length} cases loaded)"
+  exit 0
+end
+
+api_key = ENV["ANTHROPIC_API_KEY"]
+abort "ANTHROPIC_API_KEY not set (use --self-test for deterministic checks)" if api_key.to_s.empty?
+skill = File.read(opts[:skill])
+passed = 0
+results = []
+
+cases.each do |c|
+  samples = opts[:samples].times.map do
+    trace, response, exhausted = run_case(c, opts[:model], skill, api_key, opts[:funnel_bin], opts[:verbose])
+    failures = grade(c, trace, response)
+    failures << "max_turns: exhausted #{MAX_TURNS} tool rounds" if exhausted
+    { trace: trace, failures: failures, pass: failures.empty? }
+  end
+  pass = samples.count { |sample| sample[:pass] } > opts[:samples] / 2.0
+  passed += 1 if pass
+  results << { name: File.basename(c.fetch("file"), ".yml"), passed: pass, failures: samples.first[:failures] }
+  warn "#{pass ? "PASS" : "FAIL"} #{results.last[:name]}" unless opts[:json]
+  warn "  #{samples.first[:failures].join("; ")}" unless opts[:json] || pass
+end
+
+summary = { total: results.length, passed: passed, failed: results.length - passed, results: results }
+puts JSON.generate(summary) if opts[:json]
+warn "#{passed}/#{results.length} passed" unless opts[:json]
+exit(passed == results.length ? 0 : 1)

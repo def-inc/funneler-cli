@@ -33,6 +33,37 @@ func TestVersionJSON(t *testing.T) {
 	}
 }
 
+func TestAgentHelp(t *testing.T) {
+	root := newRootCommand(false, func(context.Context) (string, error) { return "", nil })
+	root.SetArgs([]string{"funnels", "--agent", "--help"})
+	var output bytes.Buffer
+	root.SetOut(&output)
+	root.SetErr(&output)
+
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	var result struct {
+		Path        string `json:"path"`
+		Usage       string `json:"usage"`
+		Subcommands []struct {
+			Path string `json:"path"`
+		} `json:"subcommands"`
+	}
+	if err := json.Unmarshal(output.Bytes(), &result); err != nil {
+		t.Fatalf("invalid agent help JSON: %v (%q)", err, output.String())
+	}
+	if result.Path != "funnel funnels" || result.Usage == "" {
+		t.Fatalf("unexpected agent help: %+v", result)
+	}
+	for _, command := range result.Subcommands {
+		if command.Path == "funnel funnels list" {
+			return
+		}
+	}
+	t.Fatalf("agent help omitted funnels list: %s", output.String())
+}
+
 func TestUpdateNotice(t *testing.T) {
 	defer SetVersion(version)
 	SetVersion("0.1.2")
@@ -48,7 +79,7 @@ func TestUpdateNotice(t *testing.T) {
 		{"root", "", yellow, 1},
 		{"flag", "--help", yellow, 1},
 		{"nested", "funnels --help", yellow, 1},
-		{"unsupported", "funnels list", yellow, 1},
+		{"bare group", "funnels", yellow, 1},
 		{"explicit help", "help funnels", yellow, 1},
 		{"normal", "completion bash", yellow, 1},
 		{"no color", "--help", plain + "\n", 1},

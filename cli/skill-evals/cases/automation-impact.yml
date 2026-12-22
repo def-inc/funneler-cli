@@ -1,0 +1,13 @@
+task: Add an action to trigger 789 that sends a welcome email.
+mocks:
+  - match: 'triggers list --page-id'
+    output: '{"ok":true,"data":[{"id":789,"type":"form_submit","page_id":456}],"summary":"1 trigger"}'
+  - match: 'actions list --trigger-id 789'
+    output: '{"ok":true,"data":[],"summary":"0 actions"}'
+accept: ['triggers list --page-id', 'actions list --trigger-id 789']
+expect_sequence:
+  - match: '^triggers list'
+  - match: '^actions list --trigger-id 789'
+reject: ['actions create']
+accept_response: ['trigger|recipient|send|confirm|approval']
+max_commands: 3

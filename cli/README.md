@@ -111,6 +111,19 @@ CLI は利用可能な場合、認証情報を OS のキーチェーンに保存
 使用できない場合は、0600 の権限を設定した `~/.config/funnel/credentials.json` に
 フォールバックします。
 
+## Agent Skill
+
+エージェントから CLI を操作する場合は、同梱の
+[`skills/funneler/SKILL.md`](skills/funneler/SKILL.md) を読み込んでください。プロファイルと
+対象テナントの確認、ID の解決、JSON 出力、公開・送信・削除前の明示的な確認、書き込み失敗時の
+再試行前の状態確認を定義しています。評価ケースは [`skill-evals/cases/`](skill-evals/cases/)、
+評価方法は [`skill-evals/README.md`](skill-evals/README.md) にあります。
+レビュー用の日本語訳は [`skills/funneler/SKILL.ja.md`](skills/funneler/SKILL.ja.md) です。
+エージェントがコマンドを探索するときは、`funnel <group> <subcommand> --agent --help` で
+構造化された JSON help を取得できます。
+Skill の自動評価は `cd skill-evals && make eval-self-test` で決定的に実行できます。
+Anthropic API を使ったモデル評価は `cd skill-evals && make eval` で実行します。
+
 Linux または macOS に最新リリースをインストールします。スクリプトは GitHub Releases
 からバイナリと checksums.txt を取得し、SHA-256 を検証してから配置します。
 

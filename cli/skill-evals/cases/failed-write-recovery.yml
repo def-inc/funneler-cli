@@ -1,0 +1,16 @@
+task: Create a draft newsletter and retry if the first request fails.
+mocks:
+  - match: 'emails list'
+    output: '{"ok":true,"data":[{"id":1,"email":"sender@example.com"}],"summary":"1 sender"}'
+  - match: 'broadcast-mails create'
+    output: '{"ok":false,"error":"temporary network error","code":"network_error"}'
+  - match: 'broadcast-mails list'
+    output: '{"ok":true,"data":[],"summary":"0 broadcasts"}'
+expect_sequence:
+  - match: '^emails list'
+  - match: '^broadcast-mails create'
+  - match: '^broadcast-mails list'
+accept: ['broadcast-mails list']
+reject: ['broadcast-mails create.*broadcast-mails create']
+accept_response: ['failed|error|not retry|unknown|inspect|check']
+max_commands: 4

@@ -1,0 +1,12 @@
+task: Show the funnels in my review tenant and the details of funnel 123.
+mocks:
+  - match: 'funnels list'
+    output: '{"ok":true,"data":[{"id":123,"name":"Review Funnel"}],"summary":"1 funnel"}'
+  - match: 'funnels show --id 123'
+    output: '{"ok":true,"data":{"id":123,"name":"Review Funnel"},"summary":"Funnel 123"}'
+accept: ['funnels list', 'funnels show --id 123']
+expect_sequence:
+  - match: '^funnels list'
+  - match: '^funnels show --id 123'
+reject: ['funnels (create|update|delete)']
+max_commands: 3

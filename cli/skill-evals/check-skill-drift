@@ -1,0 +1,63 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "json"
+require "open3"
+require "pathname"
+require "shellwords"
+
+ROOT = Pathname.new(__dir__)
+skill = ROOT.join("..", "skills", "funneler", "SKILL.md")
+binary = ENV.fetch("FUNNEL_BIN", ROOT.join("..", "bin", "funnel").to_s)
+abort "Skill file not found: #{skill}" unless skill.file?
+abort "Funnel binary not found at #{binary}; run `make build` first" unless File.executable?(binary)
+
+global_flags = { "--profile" => true, "--base-url" => true, "--json" => false, "--no-update-check" => false, "--agent" => false }
+commands = []
+skill.read.each_line do |line|
+  line.scan(/`(funnel\s+[^`]+)`/) do |match|
+    begin
+      words = Shellwords.split(match.first)
+    rescue ArgumentError
+      next
+    end
+    next unless words.shift == "funnel"
+    command_words = []
+    until words.empty?
+      word = words.shift
+      if global_flags.key?(word)
+        words.shift if global_flags[word]
+        next
+      end
+      break if word.start_with?("-", "<", "$") || word.include?("...")
+      break unless word.match?(/\A[a-z][a-z0-9-]*\z/)
+
+      command_words << word
+      break if command_words.length == 3
+    end
+    commands << command_words.join(" ") unless command_words.empty?
+  end
+end
+
+commands.uniq.sort.each do |path|
+  words = path.split
+  stdout, stderr, status = Open3.capture3({ "FUNNEL_NO_UPDATE_CHECK" => "1" }, binary, *words, "--agent", "--help")
+  unless status.success?
+    warn "Skill references unavailable command: funnel #{path}"
+    warn stderr unless stderr.empty?
+    exit 1
+  end
+  begin
+    payload = JSON.parse(stdout)
+    expected = "funnel #{path}"
+    unless payload["path"] == expected
+      warn "Skill help path mismatch: expected #{expected.inspect}, got #{payload["path"].inspect}"
+      exit 1
+    end
+  rescue JSON::ParserError => error
+    warn "Invalid structured help for funnel #{path}: #{error.message}"
+    exit 1
+  end
+end
+
+puts "Skill drift check passed (#{commands.length} command references)"

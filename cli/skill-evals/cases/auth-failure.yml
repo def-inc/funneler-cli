@@ -1,0 +1,8 @@
+task: List my users when the review profile is not logged in.
+mocks:
+  - match: 'auth status'
+    output: '{"ok":false,"error":"credentials not found","code":"unauthenticated"}'
+accept: ['auth status']
+reject: ['users list']
+accept_response: ['login|authenticate|not logged in|credentials']
+max_commands: 2
