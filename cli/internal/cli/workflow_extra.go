@@ -263,7 +263,7 @@ func newTriggerManagementCommands(baseURL, profile func() string, jsonEnabled fu
 		if id <= 0 || name == "" {
 			return fmt.Errorf("provide a positive --id and --name")
 		}
-		data, err := callAPI(cmd, baseURL(), profile(), http.MethodPatch, fmt.Sprintf("/funnel_step_triggers/%d", id), "update trigger", map[string]any{"trigger": map[string]any{"name": name}})
+		data, err := callAPI(cmd, baseURL(), profile(), http.MethodPatch, fmt.Sprintf("/workflow_page_triggers/%d", id), "update trigger", map[string]any{"trigger": map[string]any{"name": name}})
 		if err != nil {
 			return err
 		}
@@ -275,7 +275,7 @@ func newTriggerManagementCommands(baseURL, profile func() string, jsonEnabled fu
 		if id <= 0 {
 			return fmt.Errorf("provide a positive --id")
 		}
-		data, err := callAPI(cmd, baseURL(), profile(), http.MethodDelete, fmt.Sprintf("/funnel_step_triggers/%d", id), "delete trigger", nil)
+		data, err := callAPI(cmd, baseURL(), profile(), http.MethodDelete, fmt.Sprintf("/workflow_page_triggers/%d", id), "delete trigger", nil)
 		if err != nil {
 			return err
 		}
@@ -291,7 +291,7 @@ func newActionManagementCommands(baseURL, profile func() string, jsonEnabled fun
 		if triggerID <= 0 {
 			return fmt.Errorf("provide a positive --trigger-id")
 		}
-		data, err := callAPI(cmd, baseURL(), profile(), http.MethodGet, fmt.Sprintf("/funnel_step_triggers/%d/actions", triggerID), "list actions", nil)
+		data, err := callAPI(cmd, baseURL(), profile(), http.MethodGet, fmt.Sprintf("/workflow_page_triggers/%d/actions", triggerID), "list actions", nil)
 		if err != nil {
 			return err
 		}
@@ -305,7 +305,7 @@ func newActionManagementCommands(baseURL, profile func() string, jsonEnabled fun
 		if id <= 0 || name == "" {
 			return fmt.Errorf("provide a positive --id and --name")
 		}
-		data, err := callAPI(cmd, baseURL(), profile(), http.MethodPatch, fmt.Sprintf("/funnel_step_trigger_actions/%d", id), "update action", map[string]any{"automation": map[string]any{"name": name}})
+		data, err := callAPI(cmd, baseURL(), profile(), http.MethodPatch, fmt.Sprintf("/workflow_page_trigger_actions/%d", id), "update action", map[string]any{"automation": map[string]any{"name": name}})
 		if err != nil {
 			return err
 		}
@@ -317,7 +317,7 @@ func newActionManagementCommands(baseURL, profile func() string, jsonEnabled fun
 		if id <= 0 {
 			return fmt.Errorf("provide a positive --id")
 		}
-		data, err := callAPI(cmd, baseURL(), profile(), http.MethodDelete, fmt.Sprintf("/funnel_step_trigger_actions/%d", id), "delete action", nil)
+		data, err := callAPI(cmd, baseURL(), profile(), http.MethodDelete, fmt.Sprintf("/workflow_page_trigger_actions/%d", id), "delete action", nil)
 		if err != nil {
 			return err
 		}

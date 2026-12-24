@@ -12,7 +12,7 @@ import (
 func TestActionsCreate(t *testing.T) {
 	t.Setenv("FUNNEL_ACCESS_TOKEN", "test-token")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/funnel_step_triggers/7/actions" || r.Header.Get("Authorization") != "Bearer test-token" {
+		if r.Method != http.MethodPost || r.URL.Path != "/workflow_page_triggers/7/actions" || r.Header.Get("Authorization") != "Bearer test-token" {
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 		}
 		var request struct {

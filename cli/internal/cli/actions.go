@@ -35,7 +35,7 @@ func newActionCreateCommand(baseURL, profile func() string, jsonEnabled func() b
 					args[key] = value
 				}
 			}
-			path := fmt.Sprintf("/funnel_step_triggers/%d/actions", triggerID)
+			path := fmt.Sprintf("/workflow_page_triggers/%d/actions", triggerID)
 			action, err := callAPI(cmd, baseURL(), profile(), http.MethodPost, path, "create action", map[string]any{"automation": args})
 			if err != nil {
 				return err

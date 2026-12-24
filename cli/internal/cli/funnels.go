@@ -13,19 +13,17 @@ import (
 
 func newFunnelCreateCommand(baseURL, profile func() string, jsonEnabled func() bool) *cobra.Command {
 	var name string
-	var categoryID int64
 
 	cmd := &cobra.Command{
 		Use:   "create",
 		Short: "Create a funnel",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if strings.TrimSpace(name) == "" || categoryID <= 0 {
-				return fmt.Errorf("provide --name and a positive --category-id")
+			if strings.TrimSpace(name) == "" {
+				return fmt.Errorf("provide --name")
 			}
 			funnel, err := createFunnel(cmd, baseURL(), profile(), map[string]any{
-				"name":                         name,
-				"funnel_step_type_category_id": categoryID,
+				"name": name,
 			})
 			if err != nil {
 				return err
@@ -46,7 +44,6 @@ func newFunnelCreateCommand(baseURL, profile func() string, jsonEnabled func() b
 		},
 	}
 	cmd.Flags().StringVar(&name, "name", "", "Funnel name")
-	cmd.Flags().Int64Var(&categoryID, "category-id", 0, "Funnel step type category ID")
 	return cmd
 }
 

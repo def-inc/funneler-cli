@@ -205,8 +205,8 @@ funnel enrollments delete --id 44
 ファネルステップ種別カテゴリの ID を指定して、空のファネルを作成します。
 
 ```bash
-funnel funnels create --name "リード獲得ファネル" --category-id 1
-funnel funnels create --name "リード獲得ファネル" --category-id 1 --json
+funnel funnels create --name "リード獲得ファネル"
+funnel funnels create --name "リード獲得ファネル" --json
 funnel funnels list --json
 funnel funnels show --id 123
 funnel funnels update --id 123 --name "更新後のファネル"
@@ -325,8 +325,8 @@ funnel actions create --trigger-id 7 --type send_mail_to_user --subject "よう�
 ## API
 
 `funnels` / `pages` / `triggers` / `actions` の各コマンドは REST API (`/funnels`、`/workflow_pages`、
-`/workflow_pages/{id}/triggers`、`/funnel_step_triggers/{id}/actions`) を OAuth アクセストークンで呼び出します。仕様は `/api-docs` を参照してください。
-旧CLI・外部連携向けに `/funnel_steps` とその配下は同じ WorkflowPage API の別名として維持します。ページIDと `step_type` などの入出力は共通です。
+`/workflow_pages/{id}/triggers`、`/workflow_page_triggers/{id}/actions`) を OAuth アクセストークンで呼び出します。仕様は `/api-docs` を参照してください。
+旧CLI・外部連携向けに `/workflow_pages` とその配下は同じ WorkflowPage API の別名として維持します。ページIDと `step_type` などの入出力は共通です。
 
 ## ニュースレターの作成
 

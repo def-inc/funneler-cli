@@ -17,14 +17,13 @@ func TestFunnelsCreate(t *testing.T) {
 		}
 		var request struct {
 			Funnel struct {
-				Name       string `json:"name"`
-				CategoryID int64  `json:"funnel_step_type_category_id"`
+				Name string `json:"name"`
 			} `json:"funnel"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Errorf("decode request: %v", err)
 		}
-		if request.Funnel.Name != "Lead magnet" || request.Funnel.CategoryID != 2 {
+		if request.Funnel.Name != "Lead magnet" {
 			t.Errorf("unexpected payload: %+v", request)
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -34,7 +33,7 @@ func TestFunnelsCreate(t *testing.T) {
 	defer server.Close()
 
 	root := NewRootCommand()
-	root.SetArgs([]string{"--base-url", server.URL, "--json", "funnels", "create", "--name", "Lead magnet", "--category-id", "2"})
+	root.SetArgs([]string{"--base-url", server.URL, "--json", "funnels", "create", "--name", "Lead magnet"})
 	var output bytes.Buffer
 	root.SetOut(&output)
 	if err := root.Execute(); err != nil {
